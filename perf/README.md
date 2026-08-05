@@ -79,12 +79,19 @@ counter on the hot path.
 | `http_req_failed{phase:steady}` | `rate < 0.01` | Same bar, seen from the transport side |
 | `idempotency_replay_mismatch` | `count == 0`, aborts the run | Correctness, not performance |
 
-The latency numbers are deliberately loose relative to what the service actually does
-— repeated local runs at the default profile (10 VUs, 30s) measured a p95 between
-**9ms and 73ms**, at 500–1200 transfers/s, with the whole stack sharing one laptop.
-The spread *is* the reason for the headroom: a shared CI runner is noisier still, and
-a threshold that fails on a noisy neighbour teaches everyone to ignore the job. These
-catch an order-of-magnitude regression, which is the regression worth catching here.
+The latency numbers are deliberately loose relative to what the service actually does.
+At the default profile (10 VUs, 30s), measured rather than guessed:
+
+| Environment | p95 | p99 | Throughput | Errors |
+|---|---|---|---|---|
+| Laptop, whole stack in Docker Desktop | 9–73ms across runs | 16–88ms | 500–1200 /s | 0 |
+| GitHub Actions `ubuntu-latest` | 39ms | 126ms | 654 /s | 0 |
+
+That spread *is* the reason for the headroom: the same code measured eight times
+faster on one run than another on the same machine, and a shared CI runner is noisier
+still. A threshold that fails on a noisy neighbour teaches everyone to ignore the job.
+These catch an order-of-magnitude regression, which is the regression worth catching
+here.
 
 ## In CI
 

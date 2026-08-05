@@ -44,6 +44,15 @@ jobs:
       - name: Start the stack
         run: docker compose up -d --build --wait postgres backend
 
+      # The k6 image runs as an unprivileged user (uid 12345) that cannot create
+      # files in the checkout, which the runner owns. Pre-creating the export target
+      # as writable keeps the container unprivileged; without this the run still
+      # passes and only the summary export fails, which is easy to miss.
+      - name: Prepare the summary export target
+        run: |
+          : > perf/summary.json
+          chmod 666 perf/summary.json
+
       - name: Run the load test
         env:
           VUS: ${{ inputs.vus }}
@@ -53,6 +62,10 @@ jobs:
         run: >
           docker compose --profile perf run --rm k6
           run scenarios/transfers.ts --summary-export=summary.json
+
+      # k6 logs an export failure but still exits 0, so assert the artifact exists.
+      - name: Verify the summary was exported
+        run: test -s perf/summary.json
 
       - name: Dump service logs
         if: failure()
@@ -64,7 +77,7 @@ jobs:
         with:
           name: k6-summary
           path: perf/summary.json
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Stop the stack
         if: always()
