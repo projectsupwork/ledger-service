@@ -16,6 +16,7 @@ framework verifies them through both the API and the browser.
 | `backend/` | Java 21 + Spring Boot 3, hexagonal architecture, PostgreSQL + Flyway |
 | `web/` | React + Vite + TypeScript, deliberately minimal — test surface for Playwright |
 | `e2e/` | TypeScript-strict Playwright framework: fixtures, typed API client, Page Objects |
+| `perf/` | k6 load test for `POST /transfers`, in TypeScript, run on demand |
 | `.github/workflows/` | CI: builds, tests, brings the stack up, runs the full suite |
 
 ## Running everything
@@ -30,3 +31,13 @@ The web app is served at <http://localhost:5173> and the API at
 <http://localhost:8080>.
 
 See [`e2e/README.md`](e2e/README.md) for the test framework's design decisions.
+
+## Load test
+
+```bash
+docker compose --profile perf run --rm k6 run scenarios/transfers.ts
+```
+
+Runs against the stack above and holds `POST /transfers` to p95/error-rate
+thresholds while checking that idempotent replays and conservation of value survive
+the load. See [`perf/README.md`](perf/README.md).

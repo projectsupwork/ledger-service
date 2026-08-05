@@ -13,6 +13,9 @@ build/
 /e2e/blob-report/
 /e2e/playwright/.cache/
 
+# k6
+/perf/summary.json
+
 # IDE
 .idea/
 *.iml

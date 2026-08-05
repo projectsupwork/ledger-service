@@ -1,0 +1,13 @@
+{
+  "name": "perf",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/k6": "^2.0.1",
+    "typescript": "~6.0.2"
+  }
+}

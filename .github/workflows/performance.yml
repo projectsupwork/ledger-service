@@ -1,0 +1,71 @@
+name: Performance
+
+# On demand only. A load test on a shared runner is too noisy to gate a merge, and a
+# gate people learn to ignore is worse than no gate at all.
+on:
+  workflow_dispatch:
+    inputs:
+      vus:
+        description: "Virtual users in the measured phase"
+        default: "10"
+      duration:
+        description: "Duration of the measured phase (k6 duration string)"
+        default: "30s"
+      p95_ms:
+        description: "p95 threshold for POST /transfers, in milliseconds"
+        default: "250"
+      max_error_rate:
+        description: "Tolerated error rate in the measured phase (0-1)"
+        default: "0.01"
+
+permissions:
+  contents: read
+
+jobs:
+  k6:
+    name: Load test POST /transfers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: perf/package-lock.json
+      # k6 strips types without checking them, so the type-check is a separate step.
+      - name: Type-check the load test
+        working-directory: perf
+        run: |
+          npm ci
+          npm run typecheck
+
+      # `web` is not needed: this exercises the API directly.
+      - name: Start the stack
+        run: docker compose up -d --build --wait postgres backend
+
+      - name: Run the load test
+        env:
+          VUS: ${{ inputs.vus }}
+          DURATION: ${{ inputs.duration }}
+          P95_MS: ${{ inputs.p95_ms }}
+          MAX_ERROR_RATE: ${{ inputs.max_error_rate }}
+        run: >
+          docker compose --profile perf run --rm k6
+          run scenarios/transfers.ts --summary-export=summary.json
+
+      - name: Dump service logs
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Upload k6 summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-summary
+          path: perf/summary.json
+          if-no-files-found: warn
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

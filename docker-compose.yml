@@ -56,5 +56,29 @@ services:
       timeout: 5s
       retries: 10
 
+  # Load test. Behind a profile, so `docker compose up` never starts it; run it with
+  # `docker compose --profile perf run --rm k6 run scenarios/transfers.ts`. Joining
+  # the compose network is the point: it reaches the backend by service name, so the
+  # same command works on Windows and on a Linux CI runner without --network host.
+  k6:
+    image: grafana/k6:2.1.0
+    profiles: ["perf"]
+    working_dir: /perf
+    volumes:
+      - ./perf:/perf
+    environment:
+      API_BASE_URL: http://backend:8080
+      # Empty means "use the script's default" — see perf/src/config.ts.
+      VUS: ${VUS:-}
+      DURATION: ${DURATION:-}
+      WARMUP_VUS: ${WARMUP_VUS:-}
+      WARMUP_DURATION: ${WARMUP_DURATION:-}
+      P95_MS: ${P95_MS:-}
+      P99_MS: ${P99_MS:-}
+      MAX_ERROR_RATE: ${MAX_ERROR_RATE:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+
 volumes:
   postgres-data:
