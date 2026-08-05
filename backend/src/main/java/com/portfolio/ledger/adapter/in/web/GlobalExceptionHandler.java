@@ -4,7 +4,9 @@ import com.portfolio.ledger.domain.exception.AccountNotFoundException;
 import com.portfolio.ledger.domain.exception.CurrencyMismatchException;
 import com.portfolio.ledger.domain.exception.InsufficientBalanceException;
 import com.portfolio.ledger.domain.exception.SameAccountTransferException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.transaction.TransactionException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -17,9 +19,16 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import java.net.SocketTimeoutException;
+import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
+
 /** Maps domain and validation failures to RFC 7807 Problem Details responses. */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    /** Guards against pathological or cyclic cause chains while classifying failures. */
+    private static final int MAX_CAUSE_DEPTH = 20;
 
     @ExceptionHandler(AccountNotFoundException.class)
     public ProblemDetail handleAccountNotFound(AccountNotFoundException ex) {
@@ -50,6 +59,57 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
         return problemDetail(HttpStatus.BAD_REQUEST, "invalid-request", ex.getMessage());
+    }
+
+    /**
+     * Any failure from the data layer. Keeps the RFC 7807 contract intact for
+     * infrastructure errors too — otherwise a database problem is the one case
+     * where clients get Spring's default error body instead of problem+json,
+     * precisely when things are already going wrong.
+     *
+     * A lost database surfaces as more than one exception type depending on pool
+     * state: CannotCreateTransactionException when no live connection can be
+     * acquired, JpaSystemException when a checked-out connection dies mid-query.
+     * Enumerating those types is brittle, so the cause chain is inspected instead
+     * and only genuine connectivity failures become a retryable 503. Anything else
+     * (a constraint violation, say) stays a 500 — calling it "database
+     * unavailable" would send whoever debugs it down the wrong path.
+     *
+     * OptimisticLockingFailureException is also a DataAccessException but keeps
+     * its own 409 handler: Spring resolves to the handler closest in the exception
+     * hierarchy, not by declaration order.
+     */
+    @ExceptionHandler({DataAccessException.class, TransactionException.class})
+    public ResponseEntity<ProblemDetail> handleDataLayerFailure(Exception ex) {
+        if (isConnectivityFailure(ex)) {
+            ProblemDetail problem = problemDetail(HttpStatus.SERVICE_UNAVAILABLE, "database-unavailable",
+                    "the service is temporarily unable to reach its database, retry shortly");
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .header(HttpHeaders.RETRY_AFTER, "5")
+                    .body(problem);
+        }
+        ProblemDetail problem = problemDetail(HttpStatus.INTERNAL_SERVER_ERROR, "data-access-error",
+                "the request could not be completed due to a data access failure");
+        return ResponseEntity.internalServerError().body(problem);
+    }
+
+    /** SQLState class "08" is the SQL standard's connection-exception family. */
+    private static boolean isConnectivityFailure(Throwable throwable) {
+        Throwable cause = throwable;
+        for (int depth = 0; cause != null && depth < MAX_CAUSE_DEPTH; depth++) {
+            if (cause instanceof SQLTransientConnectionException || cause instanceof SocketTimeoutException) {
+                return true;
+            }
+            if (cause instanceof SQLException sqlException) {
+                String sqlState = sqlException.getSQLState();
+                if (sqlState != null && sqlState.startsWith("08")) {
+                    return true;
+                }
+            }
+            Throwable next = cause.getCause();
+            cause = (next == cause) ? null : next;
+        }
+        return false;
     }
 
     @Override

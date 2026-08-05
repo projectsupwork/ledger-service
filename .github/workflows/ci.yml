@@ -129,6 +129,14 @@ jobs:
           WEB_BASE_URL: http://localhost:5173
         run: npm test
 
+      # Runs after the main suite, never beside it: it stops the database, which
+      # would break every other test sharing the stack.
+      - name: Run resilience suite
+        working-directory: e2e
+        env:
+          API_BASE_URL: http://localhost:8080
+        run: npm run test:resilience
+
       - name: Dump service logs
         if: failure()
         run: docker compose logs --no-color

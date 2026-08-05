@@ -24,6 +24,14 @@ export default defineConfig({
       testDir: "./tests/api",
       use: { baseURL: API_BASE_URL },
     },
+    // Kills the database, so it must never run beside the others. Excluded from
+    // the default run: invoke with `npm run test:resilience`.
+    {
+      name: "resilience",
+      testDir: "./tests/resilience",
+      fullyParallel: false,
+      use: { baseURL: API_BASE_URL },
+    },
     {
       name: "ui",
       testDir: "./tests",

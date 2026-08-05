@@ -37,7 +37,12 @@ tests/
   integration/    A flow driven through the UI, verified through the API, and back
   concurrency/    Concurrent debits on one account
   a11y/           axe-core scans of every screen
+  resilience/     Database outage: degradation and state integrity
 ```
+
+`npm test` deliberately excludes the resilience project — it stops the
+database, which would break every other test sharing the stack. Run it with
+`npm run test:resilience`, as CI does in its own step after the main suite.
 
 ## Design decisions
 
@@ -62,6 +67,12 @@ tests/
   never rendered would pass trivially, so each scan seeds data first and
   waits for the real content. Minor and moderate findings are surfaced but
   do not break the build — a suite that cries wolf gets ignored.
+- **The resilience test asserts on degradation, not just on failure.** Any
+  API returns *something* when its database dies; what matters is that it
+  returns `503` (retryable) rather than `500`, keeps the problem+json
+  contract, fails in seconds rather than tens of seconds, and — the real
+  invariant — leaves no partial write behind. It restores the database in
+  `afterEach`, so a red assertion never leaves the stack broken.
 - **The concurrency test asserts on outcomes, not on all requests
   succeeding.** The account aggregate uses optimistic locking with no
   automatic retry, so some concurrent debits are expected to lose the race

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "../../src/fixtures";
+import { LedgerApiError } from "../../src/api/ledger-api-client";
 import { buildCreateAccountRequest } from "../../src/support/builders";
 
 const CONCURRENT_DEBITS = 10;
@@ -34,6 +35,17 @@ test("concurrent debits on the same account never leave it negative or inconsist
 
   const succeeded = outcomes.filter((outcome) => outcome.status === "fulfilled");
   expect(succeeded.length).toBeGreaterThan(0);
+
+  // Losers must lose *cleanly*: a retryable 409 naming the conflict, never a 500
+  // and never a silent partial write.
+  for (const outcome of outcomes) {
+    if (outcome.status === "rejected") {
+      const error = outcome.reason as LedgerApiError;
+      expect(error).toBeInstanceOf(LedgerApiError);
+      expect(error.status).toBe(409);
+      expect(error.problem.type).toContain("concurrent-modification");
+    }
+  }
 
   const expectedBalance = source.balance - succeeded.length * AMOUNT_PER_DEBIT;
   const finalAccount = await apiClient.getAccount(source.id);
