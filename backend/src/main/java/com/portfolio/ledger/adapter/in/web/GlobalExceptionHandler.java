@@ -22,6 +22,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import java.net.SocketTimeoutException;
 import java.sql.SQLException;
 import java.sql.SQLTransientConnectionException;
+import java.util.Set;
 
 /** Maps domain and validation failures to RFC 7807 Problem Details responses. */
 @RestControllerAdvice
@@ -93,7 +94,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.internalServerError().body(problem);
     }
 
-    /** SQLState class "08" is the SQL standard's connection-exception family. */
+    /**
+     * SQLState class "08" is the SQL standard's connection-exception family.
+     * PostgreSQL reports a server that is going away under class "57" instead
+     * (operator intervention), which is what a graceful `pg_ctl stop` produces:
+     * the backend actively terminates live connections rather than letting them
+     * time out. Both mean "the database is unavailable", not "the request was
+     * wrong", so both are retryable.
+     */
+    private static final Set<String> UNAVAILABLE_SQL_STATES = Set.of(
+            "57P01", // admin_shutdown: terminating connection due to administrator command
+            "57P02", // crash_shutdown
+            "57P03"  // cannot_connect_now: server is starting up or shutting down
+    );
+
     private static boolean isConnectivityFailure(Throwable throwable) {
         Throwable cause = throwable;
         for (int depth = 0; cause != null && depth < MAX_CAUSE_DEPTH; depth++) {
@@ -102,7 +116,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             }
             if (cause instanceof SQLException sqlException) {
                 String sqlState = sqlException.getSQLState();
-                if (sqlState != null && sqlState.startsWith("08")) {
+                if (sqlState != null && (sqlState.startsWith("08") || UNAVAILABLE_SQL_STATES.contains(sqlState))) {
                     return true;
                 }
             }
