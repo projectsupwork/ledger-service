@@ -7,6 +7,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 /** Schema is owned by Flyway (see db/migration); this entity only maps to it. */
@@ -29,6 +30,12 @@ public class AccountJpaEntity {
     @Version
     @Column(name = "version", nullable = false)
     private long version;
+
+    // DB-generated (DEFAULT now()) on insert only; excluded from INSERT/UPDATE DML so
+    // it never resets on subsequent saves. Used purely to sort the accounts list
+    // newest-first — not part of the domain aggregate.
+    @Column(name = "created_at", insertable = false, updatable = false)
+    private Instant createdAt;
 
     protected AccountJpaEntity() {
     }

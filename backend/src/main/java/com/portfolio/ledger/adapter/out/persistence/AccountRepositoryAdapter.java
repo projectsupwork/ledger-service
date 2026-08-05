@@ -5,7 +5,9 @@ import com.portfolio.ledger.domain.model.Account;
 import com.portfolio.ledger.domain.model.AccountId;
 import com.portfolio.ledger.domain.model.Money;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 import java.util.Currency;
@@ -43,7 +45,11 @@ class AccountRepositoryAdapter implements AccountRepository {
 
     @Override
     public Page<Account> findAll(Pageable pageable) {
-        return jpaRepository.findAll(pageable).map(AccountRepositoryAdapter::toDomain);
+        // Newest-first: without an explicit order the list otherwise reflects Postgres's
+        // physical row order, which does not reliably surface just-created accounts.
+        Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "createdAt"));
+        return jpaRepository.findAll(newestFirst).map(AccountRepositoryAdapter::toDomain);
     }
 
     private static Account toDomain(AccountJpaEntity entity) {
