@@ -1,5 +1,7 @@
 import { expect as baseExpect } from "@playwright/test";
+import type { Result as AxeViolation } from "axe-core";
 import type { AccountResponse, ProblemDetail } from "../api/types";
+import { formatViolations } from "./accessibility";
 
 declare module "@playwright/test" {
   interface Matchers<R, T> {
@@ -7,6 +9,8 @@ declare module "@playwright/test" {
     toHaveBalance(this: T, expected: number): R;
     /** Asserts a ProblemDetail (RFC 7807) has the given status and, optionally, a detail substring. */
     toBeProblemDetail(this: T, expectedStatus: number, detailContains?: string): R;
+    /** Asserts an axe scan returned no serious or critical accessibility violations. */
+    toHaveNoBlockingViolations(this: T): R;
   }
 }
 
@@ -19,6 +23,18 @@ export const expect = baseExpect.extend({
       pass,
       message: () =>
         `expected account ${received.id} to have balance ${expected.toFixed(2)}, got ${received.balance.toFixed(2)}`,
+    };
+  },
+
+  toHaveNoBlockingViolations(received: readonly AxeViolation[]) {
+    const pass = received.length === 0;
+    return {
+      pass,
+      message: () =>
+        pass
+          ? "expected the page to have serious or critical accessibility violations, but it had none"
+          : `expected no serious or critical accessibility violations, found ${received.length}:\n\n` +
+            formatViolations(received),
     };
   },
 

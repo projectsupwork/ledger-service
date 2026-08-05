@@ -36,6 +36,7 @@ tests/
   ui/             Functional flows on each screen
   integration/    A flow driven through the UI, verified through the API, and back
   concurrency/    Concurrent debits on one account
+  a11y/           axe-core scans of every screen
 ```
 
 ## Design decisions
@@ -56,6 +57,11 @@ tests/
 - **Idempotency is tested at the contract level**: replaying a `POST
   /transfers` with the same `Idempotency-Key` must return the original
   transfer and must not create a second ledger entry.
+- **Accessibility scans run on populated screens and fail only on serious
+  or critical findings.** Scanning an empty table or an error state that
+  never rendered would pass trivially, so each scan seeds data first and
+  waits for the real content. Minor and moderate findings are surfaced but
+  do not break the build — a suite that cries wolf gets ignored.
 - **The concurrency test asserts on outcomes, not on all requests
   succeeding.** The account aggregate uses optimistic locking with no
   automatic retry, so some concurrent debits are expected to lose the race

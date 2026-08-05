@@ -27,7 +27,12 @@ export default defineConfig({
     {
       name: "ui",
       testDir: "./tests",
-      testMatch: ["ui/**/*.spec.ts", "integration/**/*.spec.ts", "concurrency/**/*.spec.ts"],
+      testMatch: [
+        "ui/**/*.spec.ts",
+        "integration/**/*.spec.ts",
+        "concurrency/**/*.spec.ts",
+        "a11y/**/*.spec.ts",
+      ],
       use: { ...devices["Desktop Chrome"], baseURL: WEB_BASE_URL },
     },
   ],
