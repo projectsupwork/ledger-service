@@ -20,6 +20,7 @@ cd ../web  && npm ci && npm run lint && npm run build && npm run test:pact
 cd ../backend && mvn -B -Ppact test     # verifies the pact just generated
 cd ../e2e  && npm ci && npm test        # Playwright: API + UI projects
 npm run test:resilience                 # separate: it stops the database
+cd ../perf && npm ci && npm run typecheck
 ```
 
 The load test is on demand and not part of the pipeline:
