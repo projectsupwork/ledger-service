@@ -4,6 +4,8 @@ import com.portfolio.ledger.application.port.out.AccountRepository;
 import com.portfolio.ledger.domain.model.Account;
 import com.portfolio.ledger.domain.model.AccountId;
 import com.portfolio.ledger.domain.model.Money;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
 import java.util.Currency;
@@ -37,6 +39,11 @@ class AccountRepositoryAdapter implements AccountRepository {
     @Override
     public Optional<Account> findById(AccountId id) {
         return jpaRepository.findById(id.value()).map(AccountRepositoryAdapter::toDomain);
+    }
+
+    @Override
+    public Page<Account> findAll(Pageable pageable) {
+        return jpaRepository.findAll(pageable).map(AccountRepositoryAdapter::toDomain);
     }
 
     private static Account toDomain(AccountJpaEntity entity) {

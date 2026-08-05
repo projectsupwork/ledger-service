@@ -8,6 +8,7 @@ import com.portfolio.ledger.application.port.in.CreateAccountUseCase;
 import com.portfolio.ledger.application.port.in.CreateAccountUseCase.CreateAccountCommand;
 import com.portfolio.ledger.application.port.in.GetAccountUseCase;
 import com.portfolio.ledger.application.port.in.GetStatementUseCase;
+import com.portfolio.ledger.application.port.in.ListAccountsUseCase;
 import com.portfolio.ledger.domain.model.Account;
 import com.portfolio.ledger.domain.model.AccountId;
 import com.portfolio.ledger.domain.model.LedgerEntry;
@@ -34,12 +35,14 @@ public class AccountController {
     private final CreateAccountUseCase createAccountUseCase;
     private final GetAccountUseCase getAccountUseCase;
     private final GetStatementUseCase getStatementUseCase;
+    private final ListAccountsUseCase listAccountsUseCase;
 
     public AccountController(CreateAccountUseCase createAccountUseCase, GetAccountUseCase getAccountUseCase,
-                              GetStatementUseCase getStatementUseCase) {
+                              GetStatementUseCase getStatementUseCase, ListAccountsUseCase listAccountsUseCase) {
         this.createAccountUseCase = createAccountUseCase;
         this.getAccountUseCase = getAccountUseCase;
         this.getStatementUseCase = getStatementUseCase;
+        this.listAccountsUseCase = listAccountsUseCase;
     }
 
     @PostMapping
@@ -50,6 +53,13 @@ public class AccountController {
                 request.initialBalance()
         ));
         return ResponseEntity.status(HttpStatus.CREATED).body(AccountResponse.from(account));
+    }
+
+    @GetMapping
+    public PageResponse<AccountResponse> listAccounts(@RequestParam(defaultValue = "0") int page,
+                                                        @RequestParam(defaultValue = "20") int size) {
+        Page<Account> accounts = listAccountsUseCase.listAccounts(PageRequest.of(page, size));
+        return PageResponse.from(accounts, AccountResponse::from);
     }
 
     @GetMapping("/{id}")
