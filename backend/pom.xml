@@ -20,6 +20,7 @@
   <properties>
     <java.version>21</java.version>
     <testcontainers.version>1.20.1</testcontainers.version>
+    <pact.version>4.6.17</pact.version>
   </properties>
 
   <dependencies>
@@ -68,6 +69,13 @@
       <artifactId>postgresql</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- Provider-side contract verification; replays web/pacts against MockMvc. -->
+    <dependency>
+      <groupId>au.com.dius.pact.provider</groupId>
+      <artifactId>junit5spring</artifactId>
+      <version>${pact.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <dependencyManagement>
@@ -90,6 +98,18 @@
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <!-- The provider pact test needs the consumer to have generated the pact
+               first, so it is not part of the ordinary unit-test run. See the `pact`
+               profile below. -->
+          <excludes>
+            <exclude>**/*PactTest.java</exclude>
+          </excludes>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
         <executions>
           <execution>
@@ -102,4 +122,26 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- `mvn -Ppact test` runs *only* the provider verification, against the pact
+         file the consumer test in /web writes to web/pacts. -->
+    <profile>
+      <id>pact</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <excludes combine.self="override"/>
+              <includes>
+                <include>**/*PactTest.java</include>
+              </includes>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

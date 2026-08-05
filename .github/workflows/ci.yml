@@ -98,6 +98,46 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
 
+  contract:
+    name: Consumer-driven contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      # Consumer and provider run in one job: the pact is a build artefact of the
+      # first step and the input of the second, and passing it between jobs would
+      # buy nothing without a broker.
+      - name: Generate the pact (consumer)
+        working-directory: web
+        run: |
+          npm ci
+          npm run test:pact
+
+      - name: Verify the pact (provider)
+        working-directory: backend
+        run: mvn -B -Ppact test
+
+      - name: Upload the pact and verification reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pact
+          path: |
+            web/pacts/
+            backend/target/surefire-reports/
+          if-no-files-found: ignore
+
   e2e:
     name: Playwright suite
     runs-on: ubuntu-latest
