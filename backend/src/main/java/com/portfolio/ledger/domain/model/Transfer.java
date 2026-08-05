@@ -59,6 +59,16 @@ public final class Transfer {
         return new Transfer(id, idempotencyKey, source.id(), target.id(), amount, now, List.of(debitEntry, creditEntry));
     }
 
+    /**
+     * Reconstructs an existing transfer from persisted state. Does not
+     * re-run the execution invariants, which already held when the
+     * transfer was first executed.
+     */
+    public static Transfer reconstitute(TransferId id, IdempotencyKey idempotencyKey, AccountId sourceAccountId,
+                                         AccountId targetAccountId, Money amount, Instant createdAt, List<LedgerEntry> entries) {
+        return new Transfer(id, idempotencyKey, sourceAccountId, targetAccountId, amount, createdAt, entries);
+    }
+
     public TransferId id() {
         return id;
     }
