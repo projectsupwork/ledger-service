@@ -114,6 +114,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             if (cause instanceof SQLTransientConnectionException || cause instanceof SocketTimeoutException) {
                 return true;
             }
+            // Hibernate could not commit or roll back over JDBC. If the transaction
+            // cannot even be undone the connection is unusable, whatever the driver
+            // called it — and the original failure is already lost, replaced by this
+            // one, so no SQLState survives to inspect.
+            if (cause instanceof org.hibernate.TransactionException && cause.getCause() instanceof SQLException) {
+                return true;
+            }
             if (cause instanceof SQLException sqlException) {
                 String sqlState = sqlException.getSQLState();
                 if (sqlState != null && (sqlState.startsWith("08") || UNAVAILABLE_SQL_STATES.contains(sqlState))) {

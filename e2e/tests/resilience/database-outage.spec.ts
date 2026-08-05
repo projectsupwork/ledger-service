@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "../../src/fixtures";
-import { startService, stopService, waitForApiRecovery } from "../../src/support/compose";
+import {
+  startService,
+  stopService,
+  terminateDatabaseConnections,
+  waitForApiRecovery,
+} from "../../src/support/compose";
 import type { ProblemDetail } from "../../src/api/types";
 
 const API_BASE_URL = process.env["API_BASE_URL"] ?? "http://localhost:8080";
@@ -55,6 +60,40 @@ test.describe("Database outage", () => {
     expect(await apiClient.getAccount(target.id)).toHaveBalance(target.balance);
     expect((await apiClient.getStatement(source.id)).content).toHaveLength(0);
     expect((await apiClient.getStatement(target.id)).content).toHaveLength(0);
+  });
+
+  /**
+   * Regression test. A connection killed mid-transaction fails differently from a
+   * stopped server: the rollback fails too, and Hibernate replaces the original
+   * error — SQLState and all — with "Unable to rollback against JDBC Connection".
+   * Classifying by SQLState alone reported this as 500, and only CI caught it,
+   * because the same `docker compose stop` produces different driver errors on
+   * Linux and on Windows.
+   */
+  test("classifies a connection killed mid-transaction as unavailable, not a server error", async ({
+    apiClient,
+    seededAccountPair,
+  }) => {
+    const [source, target] = seededAccountPair;
+
+    // Warm the pool so the request below is handed an already-open connection.
+    await apiClient.getAccount(source.id);
+    terminateDatabaseConnections();
+
+    const response = await apiClient.raw().post("/transfers", {
+      data: { sourceAccountId: source.id, targetAccountId: target.id, amount: 100 },
+      headers: { "Idempotency-Key": randomUUID() },
+    });
+
+    expect(response.status()).toBe(503);
+    const problem = (await response.json()) as ProblemDetail;
+    expect(problem.type).toContain("database-unavailable");
+
+    // The server never went down, so nothing needs restarting — but nothing may
+    // have been written either.
+    await waitForApiRecovery(API_BASE_URL);
+    expect(await apiClient.getAccount(source.id)).toHaveBalance(source.balance);
+    expect((await apiClient.getStatement(source.id)).content).toHaveLength(0);
   });
 
   test("recovers on its own once the database returns", async ({ apiClient, seededAccountPair }) => {

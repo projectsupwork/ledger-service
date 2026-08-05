@@ -20,6 +20,29 @@ export function startService(service: string): void {
 }
 
 /**
+ * Kills every live connection to the ledger database, leaving the server itself
+ * running. This is the failure a graceful database shutdown or a failover
+ * actually produces, and it is *not* the same as stopping the container: the
+ * pooled connection dies mid-transaction, so the rollback fails and the original
+ * error is lost. Classifying that correctly is what this exercises.
+ */
+export function terminateDatabaseConnections(): void {
+  compose(
+    "exec",
+    "-T",
+    "postgres",
+    "psql",
+    "-U",
+    "ledger",
+    "-d",
+    "ledger",
+    "-c",
+    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity " +
+      "WHERE datname = 'ledger' AND pid <> pg_backend_pid();",
+  );
+}
+
+/**
  * Polls until the API answers successfully again. Used after restoring a
  * dependency — the app recovers on its own, but not instantly.
  */
