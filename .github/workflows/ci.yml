@@ -98,6 +98,27 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
 
+  # The load test itself only runs on demand, but its TypeScript has to be checked on
+  # every push: otherwise a type error sits on master until someone dispatches the
+  # performance workflow, which may be weeks later.
+  perf-checks:
+    name: Load test type-check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: perf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: perf/package-lock.json
+      - run: npm ci
+      # k6 strips types without checking them, so tsc is the only thing standing
+      # between a rename in src/ and a load test that fails at runtime.
+      - run: npm run typecheck
+
   contract:
     name: Consumer-driven contract
     runs-on: ubuntu-latest
