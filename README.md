@@ -1,6 +1,6 @@
 # ledger
 
-[![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
+[![CI](https://github.com/projectsupwork/ledger-service/actions/workflows/ci.yml/badge.svg)](https://github.com/projectsupwork/ledger-service/actions/workflows/ci.yml)
 
 A double-entry ledger service and the test framework that proves it works.
 
