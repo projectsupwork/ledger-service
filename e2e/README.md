@@ -1,0 +1,65 @@
+# e2e
+
+A test framework, not a folder of scripts. TypeScript strict + Playwright,
+exercising the ledger `/backend` and `/web` together.
+
+## Running
+
+```bash
+npm install
+npx playwright install --with-deps chromium
+
+# from the repo root: start the backend + database, and the web app
+docker compose up -d
+npm --prefix ../web run dev
+
+npm test            # both projects
+npm run test:api    # API-only, no browser needed
+npm run test:ui     # UI, integration and concurrency specs
+npm run typecheck
+npm run report
+```
+
+Base URLs default to `http://localhost:8080` (API) and `http://localhost:5173`
+(web); override with `API_BASE_URL` / `WEB_BASE_URL`.
+
+## Layout
+
+```
+src/
+  api/        Typed LedgerApiClient (wraps Playwright's APIRequestContext) + DTOs
+  pages/      Page Objects — locators and actions only, no assertions
+  fixtures/   Custom test.extend(): apiClient, seeded accounts, Page Objects
+  support/    Data builders and custom matchers (toHaveBalance, toBeProblemDetail)
+tests/
+  api/            Contract tests: success/error shapes, validation, idempotency, paging
+  ui/             Functional flows on each screen
+  integration/    A flow driven through the UI, verified through the API, and back
+  concurrency/    Concurrent debits on one account
+```
+
+## Design decisions
+
+- **Fixtures over `beforeEach`.** `apiClient`, `seededAccount` and the Page
+  Objects are `test.extend` fixtures, not setup code duplicated per file.
+  Each fixture is independently composable and torn down by Playwright.
+- **Seed through the API, never by clicking.** UI tests get their accounts
+  and transfers from `apiClient`, matching the rule that Page Objects create
+  no data — a UI test failure means the UI is broken, not that seeding is
+  flaky.
+- **Page Objects expose actions, not assertions.** Locators and interactions
+  live on the Page Object; `expect` calls live in the test, so a Page Object
+  never hides why a test failed.
+- **`apiClient` owns its own request context**, pinned to `API_BASE_URL`
+  rather than the `ui` project's `baseURL` (which points at the web app) —
+  otherwise API calls from a UI test would resolve against the wrong origin.
+- **Idempotency is tested at the contract level**: replaying a `POST
+  /transfers` with the same `Idempotency-Key` must return the original
+  transfer and must not create a second ledger entry.
+- **The concurrency test asserts on outcomes, not on all requests
+  succeeding.** The account aggregate uses optimistic locking with no
+  automatic retry, so some concurrent debits are expected to lose the race
+  and come back as `409 concurrent-modification`. The test sums only the
+  transfers that actually succeeded and asserts the final balance matches
+  that sum exactly and never goes negative — that's the invariant, not "all
+  N requests must succeed."

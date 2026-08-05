@@ -1,0 +1,34 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const WEB_BASE_URL = process.env["WEB_BASE_URL"] ?? "http://localhost:5173";
+const API_BASE_URL = process.env["API_BASE_URL"] ?? "http://localhost:8080";
+const CI = !!process.env["CI"];
+
+export default defineConfig({
+  testDir: "./tests",
+  fullyParallel: true,
+  forbidOnly: CI,
+  retries: CI ? 2 : 0,
+  workers: CI ? 4 : undefined,
+  reporter: [["html", { open: "never" }], ["list"]],
+
+  use: {
+    trace: "on-first-retry",
+    screenshot: "only-on-failure",
+    video: "retain-on-failure",
+  },
+
+  projects: [
+    {
+      name: "api",
+      testDir: "./tests/api",
+      use: { baseURL: API_BASE_URL },
+    },
+    {
+      name: "ui",
+      testDir: "./tests",
+      testMatch: ["ui/**/*.spec.ts", "integration/**/*.spec.ts", "concurrency/**/*.spec.ts"],
+      use: { ...devices["Desktop Chrome"], baseURL: WEB_BASE_URL },
+    },
+  ],
+});
