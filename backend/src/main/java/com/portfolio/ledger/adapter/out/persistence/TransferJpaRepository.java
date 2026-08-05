@@ -16,8 +16,8 @@ interface TransferJpaRepository extends JpaRepository<TransferJpaEntity, UUID> {
     @Query("""
             select t from TransferJpaEntity t
             where (:accountId is null or t.sourceAccountId = :accountId or t.targetAccountId = :accountId)
-              and (:from is null or t.createdAt >= :from)
-              and (:to is null or t.createdAt <= :to)
+              and (cast(:from as java.time.Instant) is null or t.createdAt >= :from)
+              and (cast(:to as java.time.Instant) is null or t.createdAt <= :to)
             """)
     Page<TransferJpaEntity> findAllFiltered(UUID accountId, Instant from, Instant to, Pageable pageable);
 }
