@@ -26,7 +26,7 @@ public class TransferJpaEntity {
     @Column(name = "target_account_id", nullable = false)
     private UUID targetAccountId;
 
-    @Column(name = "amount", nullable = false, precision = 19, scale = 4)
+    @Column(name = "amount", nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 
     @Column(name = "currency", nullable = false, length = 3)

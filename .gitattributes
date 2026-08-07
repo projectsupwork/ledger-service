@@ -1,0 +1,7 @@
+# The generated API contract and types are written with LF by openapi/generate-types.mjs.
+# Without this, a Windows checkout converts them to CRLF and every regeneration leaves the
+# working tree looking modified even when the contract has not changed — noise that would
+# sit right next to the CI check whose whole job is to make a real change stand out.
+openapi/openapi.json     text eol=lf
+e2e/src/api/schema.d.ts  text eol=lf
+web/src/api/schema.d.ts  text eol=lf

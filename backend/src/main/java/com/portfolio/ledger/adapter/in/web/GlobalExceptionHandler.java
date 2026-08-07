@@ -3,6 +3,7 @@ package com.portfolio.ledger.adapter.in.web;
 import com.portfolio.ledger.domain.exception.AccountNotFoundException;
 import com.portfolio.ledger.domain.exception.CurrencyMismatchException;
 import com.portfolio.ledger.domain.exception.InsufficientBalanceException;
+import com.portfolio.ledger.domain.exception.InvalidAmountScaleException;
 import com.portfolio.ledger.domain.exception.SameAccountTransferException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -44,6 +45,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(CurrencyMismatchException.class)
     public ProblemDetail handleCurrencyMismatch(CurrencyMismatchException ex) {
         return problemDetail(HttpStatus.UNPROCESSABLE_ENTITY, "currency-mismatch", ex.getMessage());
+    }
+
+    /**
+     * Bean Validation only checks that the amount is greater than zero, not that its
+     * scale fits the currency, so this is the first place 10.005 USD can be refused.
+     * 422 rather than 400: the body parsed and is well formed, it is the value that the
+     * domain will not accept.
+     */
+    @ExceptionHandler(InvalidAmountScaleException.class)
+    public ProblemDetail handleInvalidAmountScale(InvalidAmountScaleException ex) {
+        return problemDetail(HttpStatus.UNPROCESSABLE_ENTITY, "invalid-amount-scale", ex.getMessage());
     }
 
     @ExceptionHandler(SameAccountTransferException.class)

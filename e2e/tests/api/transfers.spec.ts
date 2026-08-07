@@ -75,6 +75,27 @@ test.describe("POST /transfers", () => {
     expect(unchanged).toHaveBalance(10);
   });
 
+  // Bean Validation only rejects amounts <= 0, so an over-precise amount reaches the
+  // domain untouched. It must still come back as problem+json: a 500 here would break
+  // the RFC 7807 guarantee the API makes for every error.
+  test("rejects an amount with more decimal places than the currency allows", async ({
+    apiClient,
+    seededAccountPair,
+  }) => {
+    const [source, target] = seededAccountPair;
+
+    const error = await expectApiError(
+      apiClient.transfer({ sourceAccountId: source.id, targetAccountId: target.id, amount: 10.005 }, randomUUID()),
+    );
+
+    expect(error.status).toBe(422);
+    expect(error.problem).toBeProblemDetail(422);
+    expect(error.problem.type).toContain("invalid-amount-scale");
+
+    const unchanged = await apiClient.getAccount(source.id);
+    expect(unchanged).toHaveBalance(source.balance);
+  });
+
   test("rejects a non-positive amount", async ({ apiClient, seededAccountPair }) => {
     const [source, target] = seededAccountPair;
 

@@ -29,7 +29,7 @@ public class LedgerEntryJpaEntity {
     @Column(name = "direction", nullable = false, length = 6)
     private Direction direction;
 
-    @Column(name = "amount", nullable = false, precision = 19, scale = 4)
+    @Column(name = "amount", nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 
     @Column(name = "currency", nullable = false, length = 3)

@@ -119,12 +119,22 @@ The test does not assume *how many* win, because that would be asserting the sch
 and points at the API's base URL; the `ui` project runs the UI, integration,
 concurrency and accessibility specs in Chromium. Both run in parallel. `resilience` is
 a third project with `fullyParallel: false`, excluded from the default run, because it
-stops the database and would take every other test down with it.
+stops the database and would take every other test down with it. A fourth, `mobile`,
+replays the UI specs on a Pixel 5 viewport.
+
+**Mobile-web is a viewport, not a copy of the suite.** The `mobile` project reruns the
+UI specs only — the integration, concurrency and accessibility specs assert on behaviour
+that does not change with screen width. Rerunning flows on a phone would prove little on
+its own, though: a locator can be visible and still sit off the side of the screen behind
+a sideways scroll. So the UI specs also carry a layout assertion that measures the
+document against the viewport and names the elements sticking out.
 
 **Every scan is proved non-vacuous.** The accessibility scans reported zero violations
 on the first run, which is exactly when a scan is worth distrusting — so violations
-were injected into the DOM to confirm they were caught. Same for the contract test: the
-provider was deliberately broken to watch the verification fail.
+were injected into the DOM to confirm they were caught. The layout check passed on every
+screen at 393px, so a 1200px block was injected to watch it fail and name the culprit.
+Same for the contract test: the provider was deliberately broken to watch the
+verification fail.
 
 ![Playwright HTML report](docs/images/playwright-report.png)
 
@@ -136,6 +146,7 @@ provider was deliberately broken to watch the verification fail.
 | `web/` | React + Vite + TypeScript, deliberately minimal — test surface for Playwright, and the Pact consumer |
 | `e2e/` | TypeScript-strict Playwright framework: fixtures, typed API client, Page Objects |
 | `perf/` | k6 load test for `POST /transfers`, in TypeScript, run on demand |
+| `openapi/` | The backend's OpenAPI description, plus the generator that turns it into the TypeScript types `web/` and `e2e/` share |
 | `docs/adr/` | The three architectural decisions that were genuinely arguable |
 | `.github/workflows/` | CI: builds, tests, brings the stack up, runs the full suite |
 
@@ -154,6 +165,28 @@ provider was deliberately broken to watch the verification fail.
 Business failures respond as `application/problem+json` (RFC 7807), including during a
 database outage — the one moment a client is most likely to be handed an unparseable
 error body.
+
+### Shared types, generated not written
+
+`web/` and `e2e/` used to describe the same HTTP contract in two hand-written files, and
+had already started to disagree — the same field was `CurrencyCode` in one and `Currency`
+in the other. Both now derive their types from the backend's own OpenAPI description,
+published by springdoc at `/v3/api-docs`:
+
+```bash
+docker compose up -d --wait                 # the spec comes from a running backend
+cd e2e && npm run generate:types            # → openapi/openapi.json, e2e/src/api/schema.d.ts
+cd ../web && npm run generate:types         # → web/src/api/schema.d.ts
+```
+
+The spec and the generated types are committed, and CI regenerates them against the stack
+it has just started and fails on any diff. So the contract cannot change on one side
+without the other side's build saying so.
+
+`src/api/types.ts` survives in each package as a thin facade that names the shapes and
+adds `readonly`; it restates nothing. Errors are in the description too — an OpenAPI
+customizer declares the RFC 7807 `ProblemDetail` on every operation, because the error
+shape is part of this API's contract rather than a footnote to it.
 
 ## Contract testing
 

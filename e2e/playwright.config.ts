@@ -43,5 +43,14 @@ export default defineConfig({
       ],
       use: { ...devices["Desktop Chrome"], baseURL: WEB_BASE_URL },
     },
+    // The same functional flows on a phone viewport. Only the UI specs: the integration,
+    // concurrency and a11y projects assert on behaviour that does not change with the
+    // viewport, and running them twice would buy nothing but minutes.
+    {
+      name: "mobile",
+      testDir: "./tests",
+      testMatch: ["ui/**/*.spec.ts"],
+      use: { ...devices["Pixel 5"], baseURL: WEB_BASE_URL },
+    },
   ],
 });
