@@ -22,7 +22,9 @@ export const expect = baseExpect.extend({
     return {
       pass,
       message: () =>
-        `expected account ${received.id} to have balance ${expected.toFixed(2)}, got ${received.balance.toFixed(2)}`,
+        pass
+          ? `expected account ${received.id} not to have balance ${expected.toFixed(2)}`
+          : `expected account ${received.id} to have balance ${expected.toFixed(2)}, got ${received.balance.toFixed(2)}`,
     };
   },
 
