@@ -17,6 +17,15 @@ row under a `UNIQUE` constraint and is part of the `Transfer` aggregate as an
 any work; if a transfer already exists for it, that transfer is returned as-is and no
 debit or credit is applied.
 
+The lookup alone is check-then-act, so it only covers the sequential retry. Under real
+concurrency every caller misses it and they collide on the `UNIQUE` constraint, which is
+the layer that actually enforces the invariant. The loser of that collision does not get
+an error: `TransferMoneyService` catches the constraint violation and reads the winning
+transfer back. Recovery has to happen outside the transaction that failed — a
+rollback-only transaction cannot be read from — so the write lives in its own
+`TransferExecutor` bean and the service that orchestrates it is deliberately not
+transactional.
+
 A replay returns **`201 Created` with the original transfer body**, the same response
 the first call received.
 
@@ -36,7 +45,15 @@ the first call received.
   API suite asserts that two calls with the same key produce one transfer and one pair
   of ledger entries.
 - The uniqueness of the key is enforced by the database, not only by the lookup, so
-  two simultaneous first-attempts with the same key cannot both win.
+  two simultaneous first-attempts with the same key cannot both win — and the one that
+  loses is answered with the winner's transfer rather than an error, which is what makes
+  the guarantee hold under concurrency and not just under retries.
+- Adopting the winner is conditional, never automatic: a constraint violation or lock
+  conflict is only treated as a lost race if a transfer really is present under that key.
+  Otherwise the original exception is rethrown, so an unrelated failure cannot be
+  laundered into a success. `tests/concurrency/concurrent-idempotency.spec.ts` fires five
+  simultaneous requests with one key and asserts a single transfer id and a single debit
+  entry.
 - Keys are stored forever. A production system would need a retention policy and a
   scoping rule (per client, per endpoint); this one deliberately keeps the simplest
   thing that is still correct.
