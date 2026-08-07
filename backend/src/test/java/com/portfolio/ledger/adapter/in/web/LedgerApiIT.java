@@ -66,6 +66,22 @@ class LedgerApiIT extends AbstractIntegrationTest {
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
+    /**
+     * The amount survives Bean Validation (it is greater than zero) and only the domain
+     * can refuse it, so this is the path that used to escape as a bare ArithmeticException
+     * and a 500 without problem+json.
+     */
+    @Test
+    void returnsAProblemDetailWhenTheInitialBalanceHasTooMuchPrecision() {
+        CreateAccountRequest request = new CreateAccountRequest("Ivan", "USD", new BigDecimal("10.005"));
+
+        ResponseEntity<Map> response = restTemplate.postForEntity("/accounts", request, Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(response.getBody().get("type").toString()).endsWith("invalid-amount-scale");
+    }
+
     @Test
     void transfersMoneyBetweenTwoAccountsEndToEnd() {
         AccountResponse source = createAccount("Grace", "USD", "100.00").getBody();
