@@ -136,6 +136,7 @@ provider was deliberately broken to watch the verification fail.
 | `web/` | React + Vite + TypeScript, deliberately minimal — test surface for Playwright, and the Pact consumer |
 | `e2e/` | TypeScript-strict Playwright framework: fixtures, typed API client, Page Objects |
 | `perf/` | k6 load test for `POST /transfers`, in TypeScript, run on demand |
+| `openapi/` | The backend's OpenAPI description, plus the generator that turns it into the TypeScript types `web/` and `e2e/` share |
 | `docs/adr/` | The three architectural decisions that were genuinely arguable |
 | `.github/workflows/` | CI: builds, tests, brings the stack up, runs the full suite |
 
@@ -154,6 +155,28 @@ provider was deliberately broken to watch the verification fail.
 Business failures respond as `application/problem+json` (RFC 7807), including during a
 database outage — the one moment a client is most likely to be handed an unparseable
 error body.
+
+### Shared types, generated not written
+
+`web/` and `e2e/` used to describe the same HTTP contract in two hand-written files, and
+had already started to disagree — the same field was `CurrencyCode` in one and `Currency`
+in the other. Both now derive their types from the backend's own OpenAPI description,
+published by springdoc at `/v3/api-docs`:
+
+```bash
+docker compose up -d --wait                 # the spec comes from a running backend
+cd e2e && npm run generate:types            # → openapi/openapi.json, e2e/src/api/schema.d.ts
+cd ../web && npm run generate:types         # → web/src/api/schema.d.ts
+```
+
+The spec and the generated types are committed, and CI regenerates them against the stack
+it has just started and fails on any diff. So the contract cannot change on one side
+without the other side's build saying so.
+
+`src/api/types.ts` survives in each package as a thin facade that names the shapes and
+adds `readonly`; it restates nothing. Errors are in the description too — an OpenAPI
+customizer declares the RFC 7807 `ProblemDetail` on every operation, because the error
+shape is part of this API's contract rather than a footnote to it.
 
 ## Contract testing
 

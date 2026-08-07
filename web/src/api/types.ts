@@ -1,59 +1,24 @@
-export type Currency = string;
+import type { components } from "./schema";
 
-export interface AccountResponse {
-  readonly id: string;
-  readonly ownerName: string;
-  readonly currency: Currency;
-  readonly balance: number;
-  readonly version: number;
-}
+/**
+ * Derived from `schema.d.ts`, which is generated from the backend's OpenAPI description
+ * (see `openapi/generate-types.mjs`). This file names the contract; it does not restate
+ * it, so it cannot drift from the server or from the identical facade in /e2e.
+ */
+type Schemas = components["schemas"];
 
-export type LedgerDirection = "DEBIT" | "CREDIT";
+export type AccountResponse = Readonly<Schemas["AccountResponse"]>;
+export type LedgerEntryResponse = Readonly<Schemas["LedgerEntryResponse"]>;
+export type TransferResponse = Readonly<Schemas["TransferResponse"]>;
+export type CreateAccountRequest = Readonly<Schemas["CreateAccountRequest"]>;
+export type TransferRequest = Readonly<Schemas["TransferRequest"]>;
+/** RFC 7807 error body, declared on every operation by the backend's OpenAPI customizer. */
+export type ProblemDetail = Readonly<Schemas["ProblemDetail"]>;
 
-export interface LedgerEntryResponse {
-  readonly transferId: string;
-  readonly accountId: string;
-  readonly direction: LedgerDirection;
-  readonly amount: number;
-  readonly currency: Currency;
-  readonly occurredAt: string;
-}
+export type CurrencyCode = Schemas["AccountResponse"]["currency"];
+export type LedgerDirection = Schemas["LedgerEntryResponse"]["direction"];
 
-export interface TransferResponse {
-  readonly id: string;
-  readonly idempotencyKey: string;
-  readonly sourceAccountId: string;
-  readonly targetAccountId: string;
-  readonly amount: number;
-  readonly currency: Currency;
-  readonly createdAt: string;
-}
-
-export interface PageResponse<T> {
+/** See the /e2e facade: the generated page envelope is per-element-type, so `content` is re-opened. */
+export type PageResponse<T> = Readonly<Omit<Schemas["PageResponseAccountResponse"], "content">> & {
   readonly content: readonly T[];
-  readonly page: number;
-  readonly size: number;
-  readonly totalElements: number;
-  readonly totalPages: number;
-}
-
-export interface CreateAccountRequest {
-  readonly ownerName: string;
-  readonly currency: Currency;
-  readonly initialBalance: number;
-}
-
-export interface TransferRequest {
-  readonly sourceAccountId: string;
-  readonly targetAccountId: string;
-  readonly amount: number;
-}
-
-export interface ProblemDetail {
-  readonly type?: string;
-  readonly title?: string;
-  readonly status: number;
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly errors?: readonly string[];
-}
+};

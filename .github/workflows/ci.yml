@@ -183,6 +183,20 @@ jobs:
       - name: Start the stack
         run: docker compose up -d --build --wait
 
+      # The shared API types are generated from the backend's own OpenAPI description, so
+      # they can only be trusted if something checks they still match it. Regenerating
+      # against the stack that is already running and demanding an empty diff turns a
+      # contract change that was not propagated into a build failure, instead of a type
+      # error someone hits weeks later.
+      - name: Check the generated API types are in sync
+        env:
+          API_BASE_URL: http://localhost:8080
+        run: |
+          (cd e2e && npm run generate:types)
+          (cd web && npm run generate:types)
+          git diff --exit-code -- openapi/openapi.json e2e/src/api/schema.d.ts web/src/api/schema.d.ts \
+            || { echo "::error::Generated API types are stale. Run 'npm run generate:types' in /e2e and /web and commit the result."; exit 1; }
+
       - name: Run Playwright suite
         working-directory: e2e
         env:

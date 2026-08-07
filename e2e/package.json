@@ -10,7 +10,8 @@
     "test:resilience": "playwright test --project=resilience --workers=1",
     "test:debug": "playwright test --debug",
     "report": "playwright show-report",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "generate:types": "node ../openapi/generate-types.mjs src/api/schema.d.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",

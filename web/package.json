@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test:pact": "vitest run",
+    "generate:types": "node ../openapi/generate-types.mjs src/api/schema.d.ts",
     "preview": "vite preview"
   },
   "dependencies": {

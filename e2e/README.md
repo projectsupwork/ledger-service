@@ -27,7 +27,8 @@ Base URLs default to `http://localhost:8080` (API) and `http://localhost:5173`
 
 ```
 src/
-  api/        Typed LedgerApiClient (wraps Playwright's APIRequestContext) + DTOs
+  api/        Typed LedgerApiClient (wraps Playwright's APIRequestContext);
+              schema.d.ts is generated, types.ts only names what it exports
   pages/      Page Objects — locators and actions only, no assertions
   fixtures/   Custom test.extend(): apiClient, seeded accounts, Page Objects
   support/    Data builders and custom matchers (toHaveBalance, toBeProblemDetail)
@@ -43,6 +44,19 @@ tests/
 `npm test` deliberately excludes the resilience project — it stops the
 database, which would break every other test sharing the stack. Run it with
 `npm run test:resilience`, as CI does in its own step after the main suite.
+
+## Regenerating the API types
+
+`src/api/schema.d.ts` is generated from the backend's OpenAPI description, not written.
+Regenerate it whenever a DTO or endpoint changes on the backend, with the stack running:
+
+```bash
+npm run generate:types    # needs the backend up; also refreshes openapi/openapi.json
+```
+
+Both the spec and the generated file are committed, and CI fails if regenerating there
+produces a diff — a backend change that never reached the suite's types is a build
+failure, not a surprise at runtime.
 
 ## Design decisions
 
