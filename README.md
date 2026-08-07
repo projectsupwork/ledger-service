@@ -119,12 +119,22 @@ The test does not assume *how many* win, because that would be asserting the sch
 and points at the API's base URL; the `ui` project runs the UI, integration,
 concurrency and accessibility specs in Chromium. Both run in parallel. `resilience` is
 a third project with `fullyParallel: false`, excluded from the default run, because it
-stops the database and would take every other test down with it.
+stops the database and would take every other test down with it. A fourth, `mobile`,
+replays the UI specs on a Pixel 5 viewport.
+
+**Mobile-web is a viewport, not a copy of the suite.** The `mobile` project reruns the
+UI specs only — the integration, concurrency and accessibility specs assert on behaviour
+that does not change with screen width. Rerunning flows on a phone would prove little on
+its own, though: a locator can be visible and still sit off the side of the screen behind
+a sideways scroll. So the UI specs also carry a layout assertion that measures the
+document against the viewport and names the elements sticking out.
 
 **Every scan is proved non-vacuous.** The accessibility scans reported zero violations
 on the first run, which is exactly when a scan is worth distrusting — so violations
-were injected into the DOM to confirm they were caught. Same for the contract test: the
-provider was deliberately broken to watch the verification fail.
+were injected into the DOM to confirm they were caught. The layout check passed on every
+screen at 393px, so a 1200px block was injected to watch it fail and name the culprit.
+Same for the contract test: the provider was deliberately broken to watch the
+verification fail.
 
 ![Playwright HTML report](docs/images/playwright-report.png)
 

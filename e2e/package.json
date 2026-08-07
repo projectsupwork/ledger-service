@@ -7,6 +7,7 @@
     "test": "playwright test --project=api --project=ui",
     "test:api": "playwright test --project=api",
     "test:ui": "playwright test --project=ui",
+    "test:mobile": "playwright test --project=mobile",
     "test:resilience": "playwright test --project=resilience --workers=1",
     "test:debug": "playwright test --debug",
     "report": "playwright show-report",

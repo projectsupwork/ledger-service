@@ -13,12 +13,16 @@ npx playwright install --with-deps chromium
 docker compose up -d
 npm --prefix ../web run dev
 
-npm test            # both projects
+npm test            # api + ui
 npm run test:api    # API-only, no browser needed
-npm run test:ui     # UI, integration and concurrency specs
+npm run test:ui     # UI, integration, concurrency and a11y specs, Desktop Chrome
+npm run test:mobile # the UI specs again, on a Pixel 5 viewport
 npm run typecheck
 npm run report
 ```
+
+`test:mobile` is separate rather than folded into `npm test`: a phone-only failure
+should be legible as one, and CI runs it as its own step for the same reason.
 
 Base URLs default to `http://localhost:8080` (API) and `http://localhost:5173`
 (web); override with `API_BASE_URL` / `WEB_BASE_URL`.
@@ -34,7 +38,8 @@ src/
   support/    Data builders and custom matchers (toHaveBalance, toBeProblemDetail)
 tests/
   api/            Contract tests: success/error shapes, validation, idempotency, paging
-  ui/             Functional flows on each screen
+  ui/             Functional flows on each screen, plus a responsive-layout check;
+                  run twice — Desktop Chrome and a Pixel 5 viewport
   integration/    A flow driven through the UI, verified through the API, and back
   concurrency/    Concurrent debits on one account
   a11y/           axe-core scans of every screen

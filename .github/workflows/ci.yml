@@ -204,6 +204,15 @@ jobs:
           WEB_BASE_URL: http://localhost:5173
         run: npm test
 
+      # Its own step rather than folded into `npm test`, so a phone-only failure is
+      # legible as one in the job summary instead of hiding among the desktop results.
+      - name: Run mobile-web suite
+        working-directory: e2e
+        env:
+          API_BASE_URL: http://localhost:8080
+          WEB_BASE_URL: http://localhost:5173
+        run: npm run test:mobile
+
       # Runs after the main suite, never beside it: it stops the database, which
       # would break every other test sharing the stack.
       - name: Run resilience suite

@@ -1,7 +1,10 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022"],
+    // DOM is here for the callbacks passed to page.evaluate, which are serialised and run
+    // inside the browser. The test code itself runs in Node and must not touch these
+    // globals — nothing outside an evaluate callback should reference `document`.
+    "lib": ["ES2022", "DOM"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "types": ["node", "@playwright/test"],

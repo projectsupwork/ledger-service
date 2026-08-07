@@ -10,17 +10,17 @@ test.describe("Accounts list", () => {
     await expect(accountsListPage.balanceCell(account.id)).toHaveText(account.balance.toFixed(2));
   });
 
+  // The owner name comes from the builder rather than being written in: a fixed name
+  // matches every account a previous run left behind, and the assertion then fails on
+  // strict mode instead of on the thing it means to check.
   test("creates an account through the form and lists it", async ({ accountsListPage }) => {
+    const { ownerName } = buildCreateAccountRequest();
     await accountsListPage.goto();
 
-    await accountsListPage.fillCreateAccountForm({
-      ownerName: "Grace Hopper",
-      currency: "USD",
-      initialBalance: "1000",
-    });
+    await accountsListPage.fillCreateAccountForm({ ownerName, currency: "USD", initialBalance: "1000" });
     await accountsListPage.submitCreateAccountForm();
 
-    await expect(accountsListPage.accountsTable.getByText("Grace Hopper")).toBeVisible();
+    await expect(accountsListPage.accountsTable.getByText(ownerName)).toBeVisible();
   });
 
   test("navigates to the account detail page from the list", async ({ apiClient, accountsListPage, page }) => {
